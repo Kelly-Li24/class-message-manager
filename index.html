@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#263b55"><title>班级消息管家</title>
+<style>
+:root{--navy:#263b55;--bg:#f4f6f9;--ink:#172334;--muted:#718096;--line:#e5eaf0;--red:#c74343;--amber:#a56a12;--green:#26734d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:var(--navy);color:white;padding:22px 18px 24px;border-radius:0 0 22px 22px}.brand{font-size:12px;opacity:.8;letter-spacing:1px}.head{display:flex;justify-content:space-between;align-items:center}.head h1{font-size:23px;margin:7px 0 3px}.date{font-size:12px;opacity:.75}
+main{max-width:720px;margin:auto;padding:16px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat,.panel,.task{background:white;border:1px solid var(--line);border-radius:15px;padding:14px}.stat strong{display:block;font-size:25px}.stat span,.muted{font-size:12px;color:var(--muted)}
+h2{font-size:16px;margin:22px 2px 10px}textarea,input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font:15px -apple-system,BlinkMacSystemFont,sans-serif;background:white}textarea{min-height:130px;line-height:1.5;resize:vertical}
+button{border:0;border-radius:11px;padding:12px 14px;font-size:14px;font-weight:600;cursor:pointer}.primary{background:var(--navy);color:white;width:100%;margin-top:10px}.secondary{background:#edf1f5;color:var(--navy)}.row{display:flex;gap:8px;margin-top:9px}.row button{flex:1}
+.filters{display:flex;gap:7px;overflow:auto;padding:2px 0 8px}.filter{white-space:nowrap;background:#e9edf2;color:#536273;padding:8px 11px;font-size:12px}.filter.active{background:var(--navy);color:white}
+.task{margin:9px 0;padding:13px}.tasktop{display:flex;justify-content:space-between;gap:8px}.task h3{font-size:15px;margin:0 0 7px}.tag{font-size:11px;border-radius:20px;padding:5px 8px;white-space:nowrap;background:#edf1f5;color:#566476;height:max-content}.must{background:#fae8e8;color:var(--red)}.soon{background:#fff1d9;color:var(--amber)}.done{background:#e4f3ea;color:var(--green)}.meta{font-size:12px;color:var(--muted);line-height:1.65}.notes{font-size:13px;line-height:1.55;margin:8px 0 0;padding-left:18px}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}.actions button{font-size:12px;padding:8px 10px}.hint{font-size:12px;color:var(--muted);line-height:1.55;margin:8px 2px}.warn{background:#fff7e8;border:1px solid #f2dfb8;border-radius:12px;padding:11px;font-size:12px;line-height:1.5;color:#76521b;margin-top:12px}.empty{text-align:center;color:var(--muted);padding:24px 8px;font-size:13px}.status{font-size:12px;color:var(--muted);white-space:pre-wrap;margin-top:8px}.small{text-align:center;color:var(--muted);font-size:11px;margin:20px 0}
+dialog{border:0;border-radius:18px;width:calc(100% - 32px);max-width:480px;padding:20px;box-shadow:0 10px 40px #0003}dialog::backdrop{background:#14203388}dialog h3{margin-top:0}
+</style></head>
+<body>
+<header><div class="head"><div><div class="brand">CLASS MESSAGE MANAGER</div><h1>班级消息管家</h1><div class="date" id="today"></div></div><div style="font-size:30px">🎓</div></div></header>
+<main>
+<section class="stats">
+<div class="stat"><strong id="pending">0</strong><span>待完成</span></div><div class="stat"><strong id="urgent" style="color:var(--red)">0</strong><span>3天内截止</span></div><div class="stat"><strong id="uncertain" style="color:var(--amber)">0</strong><span>待确认</span></div>
+</section>
+<h2>收集微信群通知</h2>
+<section class="panel">
+<textarea id="message" placeholder="粘贴老师、导员或班委发的通知……"></textarea>
+<div class="row"><button class="secondary" id="paste">粘贴剪贴板</button><button class="secondary" id="clear">清空</button></div>
+<button class="primary" id="analyze">✦ AI 分析并加入待办</button><div id="status" class="status"></div>
+<div class="hint">第一次使用请先在右上角设置里填写自己的 Gemini API Key。通知文字会发送给 Google Gemini 分析。</div>
+</section>
+<div class="row"><button class="secondary" id="settings" style="flex:1">⚙ AI 设置</button><button class="secondary" id="export" style="flex:1">导出任务备份</button><button class="secondary" id="import" style="flex:1">导入备份</button></div>
+<div class="warn">请勿提交身份证号、手机号、成绩单等敏感信息。AI 对强制性和日期的判断可能有误；重要事项请核对老师原通知。任务只保存在当前浏览器，清理网站数据可能导致丢失，请定期导出备份。</div>
+<h2>我的任务</h2><div class="filters" id="filters">
+<button class="filter active" data-f="all">全部</button><button class="filter" data-f="open">未完成</button><button class="filter" data-f="必须完成">必须完成</button><button class="filter" data-f="待确认">待确认</button><button class="filter" data-f="done">已完成</button></div>
+<div id="tasks"></div><div class="small">班级消息管家 · iPhone 免费版</div>
+</main>
+<dialog id="dlg"><h3>AI 设置</h3><p class="hint">在 Google AI Studio 创建 Gemini API Key，然后粘贴到这里。密钥只保存在当前浏览器，不会写入网页源码；但它仍可被本机浏览器读取，请勿在共享设备使用。</p><input id="key" type="password" placeholder="粘贴 Gemini API Key"><p class="hint">当前模型：gemini-3.8-flash（免费额度和可用性以 Google 账号页面为准）</p><div class="row"><button class="secondary" id="cancel" style="flex:1">取消</button><button class="primary" id="savekey" style="flex:1;margin:0">保存密钥</button></div><p class="hint"><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">打开 Google AI Studio 获取 API Key</a></p></dialog>
+<script>
+const $=id=>document.getElementById(id);let tasks=JSON.parse(localStorage.getItem('cmm_tasks')||'[]'),filter='all';
+$('today').textContent=new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+function save(){localStorage.setItem('cmm_tasks',JSON.stringify(tasks));render()}
+function render(){
+let open=tasks.filter(t=>!t.done),now=Date.now();$('pending').textContent=open.length;
+$('urgent').textContent=open.filter(t=>t.due_at&&new Date(t.due_at.replace(' ','T')).getTime()>=now&&new Date(t.due_at.replace(' ','T')).getTime()<=now+2592e5).length;
+$('uncertain').textContent=open.filter(t=>t.required==='待确认').length;
+let arr=tasks.filter(t=>filter==='all'||(filter==='open'&&!t.done)||(filter==='done'&&t.done)||t.required===filter);
+arr.sort((a,b)=>(a.done-b.done)||((a.due_at||'9999').localeCompare(b.due_at||'9999')));
+$('tasks').innerHTML='';if(!arr.length)$('tasks').innerHTML='<div class="empty">还没有任务。先粘贴一条班级通知试试吧。</div>';
+arr.forEach(t=>{let e=document.createElement('article');e.className='task';e.innerHTML='<div class="tasktop"><div><h3></h3><div class="meta"></div></div><span class="tag"></span></div><ul class="notes"></ul><div class="meta evidence"></div><div class="actions"><button class="secondary finish"></button><button class="secondary del">删除</button></div>';
+e.querySelector('h3').textContent=t.title||'未命名任务';e.querySelector('.meta').textContent='截止：'+(t.due_at||'未明确')+' · 提交：'+(t.submit_method||'待确认');
+let tag=e.querySelector('.tag');tag.textContent=t.done?'已完成':t.required;tag.className='tag '+(t.done?'done':t.required==='必须完成'?'must':t.required==='待确认'?'soon':'');
+(t.notes||[]).forEach(n=>{let li=document.createElement('li');li.textContent=n;e.querySelector('.notes').append(li)});
+e.querySelector('.evidence').textContent=(t.evidence?'原文依据：'+t.evidence+' · ':'')+'可信度：'+(t.confidence||'未标注');
+e.querySelector('.finish').textContent=t.done?'撤销完成':'标记完成';e.querySelector('.finish').onclick=()=>{t.done=!t.done;save()};e.querySelector('.del').onclick=()=>{tasks=tasks.filter(x=>x.id!==t.id);save()};$('tasks').append(e)});
+}
+$('filters').onclick=e=>{if(e.target.dataset.f){filter=e.target.dataset.f;document.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',b===e.target));render()}};
+$('paste').onclick=async()=>{try{$('message').value=await navigator.clipboard.readText();$('status').textContent='已粘贴。'}catch(e){$('status').textContent='请长按输入框并选择“粘贴”。'}};
+$('clear').onclick=()=>{$('message').value='';$('status').textContent=''};
+$('settings').onclick=()=>{$('key').value=localStorage.getItem('cmm_gemini_key')||'';$('dlg').showModal()};
+$('cancel').onclick=()=>$('dlg').close();$('savekey').onclick=()=>{localStorage.setItem('cmm_gemini_key',$('key').value.trim());$('dlg').close();$('status').textContent='密钥已保存在本机浏览器。'};
+$('analyze').onclick=async()=>{
+let txt=$('message').value.trim(),key=localStorage.getItem('cmm_gemini_key');if(!txt){$('status').textContent='请先粘贴通知。';return}if(!key){$('status').textContent='请先打开 AI 设置，填写 Gemini API Key。';$('dlg').showModal();return}
+$('analyze').disabled=true;$('analyze').textContent='正在分析…';$('status').textContent='正在请求 Gemini，请稍候…';
+let today=new Date().toISOString().slice(0,10);
+let prompt=`今天日期为 ${today}。你是大学班级通知整理助手。只根据原文判断，不得编造日期、提交方式或强制性；若截止日期不明确，due_at 为空并说明需确认；把多个独立任务拆分。相对日期按今天计算。请严格返回 JSON，不要 Markdown，格式：{"summary":"一句话总结","tasks":[{"title":"任务标题","required":"必须完成/建议参加/仅供了解/待确认","due_at":"YYYY-MM-DD HH:mm 或空字符串","submit_method":"提交方式或待确认","notes":["注意事项"],"confidence":"高/中/低","evidence":"支持判断的原文短句"}],"questions":["需确认的问题"]}。通知原文：${txt}`;
+try{
+let r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.1}})});
+let data=await r.json();if(!r.ok)throw Error(data.error?.message||'API 请求失败');
+let raw=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');if(!raw)throw Error('AI 没有返回内容');let out=JSON.parse(raw);
+(out.tasks||[]).forEach(t=>tasks.unshift({...t,id:crypto.randomUUID(),done:false,summary:out.summary}));save();$('status').textContent=(out.summary||'分析完成')+(out.questions?.length?'\n需要确认：'+out.questions.join('；'):'');$('message').value='';
+}catch(e){$('status').textContent='分析失败：'+e.message+'\n请检查 API Key、模型免费额度和网络连接。'}finally{$('analyze').disabled=false;$('analyze').textContent='✦ AI 分析并加入待办'}
+};
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify(tasks,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='班级消息管家任务备份.json';a.click();URL.revokeObjectURL(a.href)};
+$('import').onclick=()=>{let i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{try{let x=JSON.parse(await i.files[0].text());if(!Array.isArray(x))throw Error();tasks=x;save();alert('备份导入成功')}catch(e){alert('文件格式不正确')}};i.click()};
+render();
+</script></body></html>
